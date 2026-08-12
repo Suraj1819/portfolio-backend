@@ -1,55 +1,60 @@
 import express from "express";
 import cors from "cors";
+import dotenv from "dotenv";
+import contactRoutes from "./routes/contact.routes.js";
+import healthCheckRouter from "./routes/healthcheck.routes.js";
+
+dotenv.config();
 
 const app = express();
 
-// basic configuration
-app.use(express.json( {limit : "16kb"}));
-app.use(express.urlencoded({extended : true, limit: "16kb"}));
-
-app.use(express.static("public"));
-app.use(cookieParser());
-
-//cors configuration
-
-// app.use(cors({
-//     origin : process.env.CORS_ORIGIN?.split(",") || 'http://localhost:8081',
-//     credentials: true,
-//     methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-//     allowedHeaders: ["Authorization", "Content-Type"]
-// }));
-
-const allowedOrigins = process.env.CORS_ORIGIN?.split(",") || ['http://localhost:8081'];
-
+// ✅ CORS
 app.use(cors({
-    origin: function(origin, callback) {
-        if (!origin || allowedOrigins.includes(origin)) {
-            callback(null, true);
-        } else {
-            callback(new Error('Not allowed by CORS'));
-        }
-    },
-    credentials: true,
-    methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Authorization", "Content-Type"]
+  origin: true,
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
 }));
 
+app.use(express.json());
 
-// import the routes
-
-import healthCheckRouter from "./routes/healthcheck.routes.js"
-import authRouter from "./routes/auth.routes.js"
-import cookieParser from "cookie-parser";
-import contactRouter from "./routes/contact.routes.js";
-
+// ✅ Routes - NOTE: /api/v1/contact use ho raha hai
+app.use("/api/v1/contact", contactRoutes);
 app.use("/api/v1/healthcheck", healthCheckRouter);
-app.use("/api/v1/auth", authRouter); 
-app.use("/api/v1/contact", contactRouter);
 
-
-app.get("/", (req, res) =>{
-    res.send("Welocme to cc");
+app.get("/", (req, res) => {
+  res.json({
+    success: true,
+    message: "HappyLamb Production Backend API",
+    version: "1.0.0",
+    endpoints: {
+      contact: "/api/v1/contact/send",
+      messages: "/api/v1/contact/messages",
+      health: "/api/v1/healthcheck",
+    },
+  });
 });
 
- 
-export  default app;
+// 404 Handler
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: `Route ${req.originalUrl} not found`,
+    availableRoutes: [
+      "/api/v1/contact/send",
+      "/api/v1/contact/messages",
+      "/api/v1/contact/stats",
+      "/api/v1/healthcheck",
+    ],
+  });
+});
+
+// Error Handler
+app.use((err, req, res, next) => {
+  console.error("❌ Error:", err.message);
+  res.status(err.statusCode || 500).json({
+    success: false,
+    message: err.message || "Internal Server Error",
+  });
+});
+
+export default app;

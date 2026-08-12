@@ -1,6 +1,9 @@
-import { body, param, query } from "express-validator";
+import { body, param, query, validationResult } from "express-validator";
+import ApiError from "../utils/api-error.js";
 
-// Contact message validator
+// ============================================
+// CONTACT FORM VALIDATOR
+// ============================================
 export const contactMessageValidator = () => {
   return [
     body("name")
@@ -13,6 +16,15 @@ export const contactMessageValidator = () => {
       .withMessage("Name can only contain letters, spaces, apostrophes, hyphens, and periods")
       .escape(),
 
+    body("phone")
+      .trim()
+      .notEmpty()
+      .withMessage("Phone number is required")
+      .isMobilePhone('any')
+      .withMessage("Please provide a valid phone number")
+      .isLength({ min: 10, max: 15 })
+      .withMessage("Phone number must be between 10 and 15 digits"),
+
     body("email")
       .trim()
       .notEmpty()
@@ -23,12 +35,30 @@ export const contactMessageValidator = () => {
       .isLength({ max: 100 })
       .withMessage("Email cannot exceed 100 characters"),
 
-    body("subject")
+    body("company")
       .trim()
       .notEmpty()
-      .withMessage("Subject is required")
-      .isLength({ min: 5, max: 200 })
-      .withMessage("Subject must be between 5 and 200 characters")
+      .withMessage("Company name is required")
+      .isLength({ min: 2, max: 100 })
+      .withMessage("Company name must be between 2 and 100 characters")
+      .escape(),
+
+    body("service")
+      .trim()
+      .notEmpty()
+      .withMessage("Service is required")
+      .escape(),
+
+    body("studio")
+      .trim()
+      .notEmpty()
+      .withMessage("Studio is required")
+      .escape(),
+
+    body("budget")
+      .trim()
+      .notEmpty()
+      .withMessage("Budget is required")
       .escape(),
 
     body("message")
@@ -37,10 +67,13 @@ export const contactMessageValidator = () => {
       .withMessage("Message is required")
       .isLength({ min: 10, max: 5000 })
       .withMessage("Message must be between 10 and 5000 characters")
+      .escape(),
   ];
 };
 
-// Get messages query validator
+// ============================================
+// GET MESSAGES QUERY VALIDATOR
+// ============================================
 export const getMessagesValidator = () => {
   return [
     query("page")
@@ -58,11 +91,18 @@ export const getMessagesValidator = () => {
     query("status")
       .optional()
       .isIn(['new', 'read', 'replied', 'archived'])
-      .withMessage("Status must be one of: new, read, replied, archived")
+      .withMessage("Status must be one of: new, read, replied, archived"),
+    
+    query("search")
+      .optional()
+      .trim()
+      .escape(),
   ];
 };
 
-// Message ID parameter validator
+// ============================================
+// MESSAGE ID PARAM VALIDATOR
+// ============================================
 export const messageIdValidator = () => {
   return [
     param("id")
@@ -71,7 +111,9 @@ export const messageIdValidator = () => {
   ];
 };
 
-// Update message status validator
+// ============================================
+// UPDATE MESSAGE STATUS VALIDATOR
+// ============================================
 export const updateMessageStatusValidator = () => {
   return [
     param("id")
@@ -86,7 +128,9 @@ export const updateMessageStatusValidator = () => {
   ];
 };
 
-// Bulk operations validator
+// ============================================
+// BULK OPERATIONS VALIDATOR
+// ============================================
 export const bulkOperationsValidator = () => {
   return [
     body("ids")
@@ -105,4 +149,37 @@ export const bulkOperationsValidator = () => {
       .isIn(['delete', 'archive', 'mark-read', 'mark-replied'])
       .withMessage("Operation must be one of: delete, archive, mark-read, mark-replied")
   ];
+};
+
+// ============================================
+// VALIDATION MIDDLEWARE - ApiError Ke Saath
+// ============================================
+export const validate = (validators) => {
+  return async (req, res, next) => {
+    // Run all validators
+    await Promise.all(validators.map(validator => validator.run(req)));
+
+    const errors = validationResult(req);
+    
+    if (errors.isEmpty()) {
+      return next();
+    }
+
+    // Format errors
+    const formattedErrors = errors.array().map(err => ({
+      field: err.path,
+      message: err.msg,
+      value: err.value || null,
+      location: err.location || 'body'
+    }));
+
+    // Throw ApiError
+    const error = new ApiError(
+      400,
+      "Validation failed. Please check your input.",
+      formattedErrors
+    );
+
+    return next(error);
+  };
 };

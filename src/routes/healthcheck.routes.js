@@ -3,7 +3,6 @@ import { healthCheck } from "../controllers/healthcheck.controller.js";
 
 const router = Router();
 
-router.get("/",healthCheck);
-router.get("/instagram",healthCheck);
+router.get("/", healthCheck);
 
 export default router;
